@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BMS Digital Twin &amp; EKF Studio — 2-RC ECM · 3-State EKF · 4S1P Pack</title>
+  <meta name="description" content="Interactive Battery Management System Digital Twin and Extended Kalman Filter engineering studio with real-time 2-RC ECM physics, 4S1P cell balancing, thermal derating, and C99 MCU firmware export." />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Engineering Studio Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="2" y="6" width="21" height="16" rx="3" stroke="currentColor" stroke-width="2" />
+            <path d="M25 11v6" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" />
+            <path d="M7 14h3l2-4 2.5 8 2-4H19" stroke="#22d3ee" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>BMS Digital Twin &amp; EKF Studio</h1>
+          <p class="subtitle">2-RC Equivalent Circuit &middot; 3-State Extended Kalman Filter &middot; 4S1P Pack &amp; C99 Firmware</p>
+        </div>
+      </div>
+
+      <nav class="tab-nav" role="tablist" aria-label="Studio Sections">
+        <button class="tab-btn active" role="tab" aria-selected="true" data-tab="simulator" id="tab-btn-simulator">
+          <span class="tab-dot"></span>Live BMS &amp; EKF Simulator
+        </button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="benchmarks" id="tab-btn-benchmarks">
+          <span class="tab-dot"></span>Engineering Plots &amp; Benchmarks
+        </button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="firmware" id="tab-btn-firmware">
+          <span class="tab-dot"></span>C99 MCU Firmware Viewer
+        </button>
+      </nav>
+
+      <div class="header-status">
+        <span class="status-pill" id="bundle-status-pill">
+          <span class="pulse-dot"></span>
+          <span id="bundle-status-text">Initializing Engine…</span>
+        </span>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="workspace">
+      <!-- ==================== TAB 1: LIVE SIMULATOR ==================== -->
+      <section class="tab-panel active" id="panel-simulator" role="tabpanel" aria-labelledby="tab-btn-simulator">
+        <!-- Control Bar: Scenario Selector + Parameter Sliders -->
+        <div class="control-deck card">
+          <div class="scenario-row">
+            <div class="section-label">DRIVE / CHARGE SCENARIO</div>
+            <div class="scenario-buttons" role="group" aria-label="Simulation Scenarios">
+              <button class="scenario-btn active" data-scenario="ev_drive_cycle">
+                <span class="sc-title">EV Dynamic Drive Cycle</span>
+                <span class="sc-meta">Accel + Regen Pulses</span>
+              </button>
+              <button class="scenario-btn" data-scenario="cc_cv_charge">
+                <span class="sc-title">CC-CV Fast Charge</span>
+                <span class="sc-meta">1.5C CC &rarr; 4.20V CV</span>
+              </button>
+              <button class="scenario-btn" data-scenario="thermal_stress">
+                <span class="sc-title">High-C Thermal Stress</span>
+                <span class="sc-meta">Derating &amp; OTP Guard</span>
+              </button>
+              <button class="scenario-btn" data-scenario="pack_4s_balancing">
+                <span class="sc-title">4S1P Pack Balancing</span>
+                <span class="sc-meta">Passive Bleed Equalization</span>
+              </button>
+            </div>
+            <button class="btn-ghost" id="btn-reset-params" title="Reset sliders to defaults">Reset Defaults</button>
+          </div>
+
+          <div class="sliders-grid">
+            <div class="slider-control">
+              <div class="slider-header">
+                <label for="slider-soc-err">Initial SoC Error</label>
+                <span class="slider-val cyan" id="val-soc-err">+20%</span>
+              </div>
+              <input type="range" id="slider-soc-err" min="-30" max="30" step="1" value="20" />
+              <div class="slider-ticks"><span>-30%</span><span>0%</span><span>+30%</span></div>
+            </div>
+
+            <div class="slider-control">
+              <div class="slider-header">
+                <label for="slider-bias">Current Sensor Bias</label>
+                <span class="slider-val amber" id="val-bias">+150 mA</span>
+              </div>
+              <input type="range" id="slider-bias" min="-300" max="300" step="10" value="150" />
+              <div class="slider-ticks"><span>-300 mA</span><span>0 mA</span><span>+300 mA</span></div>
+            </div>
+
+            <div class="slider-control">
+              <div class="slider-header">
+                <label for="slider-temp">Ambient Temp</label>
+                <span class="slider-val coral" id="val-temp">25°C</span>
+              </div>
+              <input type="range" id="slider-temp" min="-10" max="45" step="1" value="25" />
+              <div class="slider-ticks"><span>-10°C</span><span>25°C</span><span>45°C</span></div>
+            </div>
+
+            <div class="slider-control">
+              <div class="slider-header">
+                <label for="slider-soh">Pack SoH</label>
+                <span class="slider-val emerald" id="val-soh">100%</span>
+              </div>
+              <input type="range" id="slider-soh" min="70" max="100" step="1" value="100" />
+              <div class="slider-ticks"><span>70%</span><span>85%</span><span>100%</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Simulator Main Split: Left 3 Canvases + Right Telemetry & 4S Pack -->
+        <div class="sim-layout">
+          <div class="charts-column">
+            <!-- Canvas 1: SoC -->
+            <div class="card chart-card">
+              <div class="chart-header">
+                <div>
+                  <h2>1. State of Charge: True vs. EKF (&plusmn;3&sigma;) vs. Coulomb Counting</h2>
+                  <p class="chart-sub">EKF corrects initial SoC error &amp; rejects current-sensor bias drift via OCV-RC observability</p>
+                </div>
+                <div class="chart-legend">
+                  <span class="leg"><i class="swatch emerald"></i>True SoC</span>
+                  <span class="leg"><i class="swatch cyan"></i>EKF SoC</span>
+                  <span class="leg"><i class="swatch cyan-band"></i>&plusmn;3&sigma; Band</span>
+                  <span class="leg"><i class="swatch amber-dash"></i>Coulomb Count</span>
+                </div>
+              </div>
+              <div class="canvas-wrap">
+                <canvas id="canvas-soc"></canvas>
+              </div>
+            </div>
+
+            <!-- Canvas 2: Voltage & Current -->
+            <div class="card chart-card">
+              <div class="chart-header">
+                <div>
+                  <h2>2. Terminal Voltage &amp; Current Profile</h2>
+                  <p class="chart-sub">2-RC polarization dynamics with OVP (4.22 V) and UVP (2.80 V) protection limits</p>
+                </div>
+                <div class="chart-legend">
+                  <span class="leg"><i class="swatch cyan"></i>V<sub>term</sub> (V)</span>
+                  <span class="leg"><i class="swatch purple"></i>Current (A)</span>
+                  <span class="leg"><i class="swatch coral-dash"></i>OVP / UVP</span>
+                </div>
+              </div>
+              <div class="canvas-wrap">
+                <canvas id="canvas-vi"></canvas>
+              </div>
+            </div>
+
+            <!-- Canvas 3: Thermal -->
+            <div class="card chart-card">
+              <div class="chart-header">
+                <div>
+                  <h2>3. Cell Temperature &amp; Thermal Derating</h2>
+                  <p class="chart-sub">Lumped RC thermal model (I&sup2;R Joule heating + convection) with 45°C derating &amp; 60°C OTP</p>
+                </div>
+                <div class="chart-legend">
+                  <span class="leg"><i class="swatch coral"></i>T<sub>cell</sub> (°C)</span>
+                  <span class="leg"><i class="swatch emerald"></i>Derate Factor (%)</span>
+                  <span class="leg"><i class="swatch amber-dash"></i>Derate 45°C</span>
+                  <span class="leg"><i class="swatch coral-dash"></i>OTP 60°C</span>
+                </div>
+              </div>
+              <div class="canvas-wrap">
+                <canvas id="canvas-temp"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Sidebar: Live Telemetry & 4S Pack Panel -->
+          <aside class="telemetry-column">
+            <!-- BMS FSM State Card -->
+            <div class="card telemetry-card">
+              <div class="card-kicker">BMS FINITE STATE MACHINE</div>
+              <div class="fsm-header">
+                <span class="fsm-badge state-discharge" id="fsm-state-badge">DISCHARGE</span>
+                <span class="fsm-time" id="inspect-time-label">t = 0 s</span>
+              </div>
+              <p class="fsm-desc" id="fsm-state-desc">Normal discharge within voltage and thermal safe operating area.</p>
+
+              <!-- Interactive Time Scrubber -->
+              <div class="scrub-box">
+                <div class="scrub-top">
+                  <button class="btn-play" id="btn-play-scrub" title="Play / Pause time inspection">&#9654; Inspect</button>
+                  <span class="scrub-meta" id="scrub-meta-text">Peak / Final Frame</span>
+                </div>
+                <input type="range" id="slider-scrub" min="0" max="100" value="100" />
+              </div>
+            </div>
+
+            <!-- EKF vs Coulomb Counting RMSE Comparison -->
+            <div class="card telemetry-card">
+              <div class="card-kicker">ESTIMATION ACCURACY (FULL CYCLE)</div>
+              <div class="rmse-grid">
+                <div class="metric-tile cyan-glow">
+                  <div class="metric-label">EKF SoC RMSE</div>
+                  <div class="metric-value cyan" id="kpi-ekf-rmse">--%</div>
+                  <div class="metric-sub" id="kpi-ekf-final-err">Final err: --%</div>
+                </div>
+                <div class="metric-tile coral-glow">
+                  <div class="metric-label">Coulomb Count RMSE</div>
+                  <div class="metric-value coral" id="kpi-cc-rmse">--%</div>
+                  <div class="metric-sub" id="kpi-cc-final-err">Final err: --%</div>
+                </div>
+              </div>
+              <div class="improvement-banner" id="kpi-improvement-banner">
+                <span>EKF Error Reduction</span>
+                <strong id="kpi-improvement-ratio">--&times;</strong>
+              </div>
+              <div class="mini-stats">
+                <div class="mini-stat">
+                  <span>Convergence (&lt;2%)</span>
+                  <strong id="kpi-conv-time">-- s</strong>
+                </div>
+                <div class="mini-stat">
+                  <span>Peak Cell Temp</span>
+                  <strong id="kpi-peak-temp">--°C</strong>
+                </div>
+                <div class="mini-stat">
+                  <span>Current Derating</span>
+                  <strong id="kpi-derate-pct">100%</strong>
+                </div>
+                <div class="mini-stat">
+                  <span>Runtime (JS)</span>
+                  <strong id="kpi-js-ms">-- ms</strong>
+                </div>
+              </div>
+            </div>
+
+            <!-- 4S1P Pack Cell Voltage & Balancing Panel -->
+            <div class="card telemetry-card">
+              <div class="pack-header">
+                <div>
+                  <div class="card-kicker">4S1P PACK &amp; PASSIVE BALANCING</div>
+                  <div class="pack-voltage-row">
+                    <span class="pack-v" id="pack-total-v">15.42 V</span>
+                    <span class="pack-dv" id="pack-delta-v">&Delta;V: 12 mV</span>
+                  </div>
+                </div>
+                <div class="bleed-summary" id="bleed-summary-pill">0 / 4 Bleed</div>
+              </div>
+
+              <div class="cells-stack" id="cells-stack">
+                <!-- Populated by app.js -->
+              </div>
+
+              <div class="pack-footer">
+                <span>R<sub>bleed</sub> = 33 &Omega;</span>
+                <span>Threshold: &Delta;V &gt; 15 mV</span>
+                <span id="pack-bleed-power">P<sub>bleed</sub>: 0 mW</span>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: ENGINEERING PLOTS & BENCHMARKS ==================== -->
+      <section class="tab-panel" id="panel-benchmarks" role="tabpanel" aria-labelledby="tab-btn-benchmarks">
+        <div class="bench-header card">
+          <div>
+            <div class="card-kicker">PYTHON-VERIFIED DIGITAL TWIN BENCHMARKS</div>
+            <h2>Offline Verification &amp; C99 Parity Suite</h2>
+            <p class="subtitle">KPIs and high-resolution figures generated by the Python 2-RC ECM + EKF pipeline and C99 firmware harness.</p>
+          </div>
+          <div class="bench-badge" id="bench-source-badge">Awaiting bundle…</div>
+        </div>
+
+        <div class="kpi-strip" id="verified-kpi-grid">
+          <!-- Populated dynamically from bms_bundle.json -->
+        </div>
+
+        <div class="gallery-grid" id="plots-gallery">
+          <!-- Populated dynamically with 01_*.png .. 05_*.png -->
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: C99 MCU FIRMWARE VIEWER ==================== -->
+      <section class="tab-panel" id="panel-firmware" role="tabpanel" aria-labelledby="tab-btn-firmware">
+        <div class="firmware-layout">
+          <div class="card code-card">
+            <div class="code-toolbar">
+              <div>
+                <div class="card-kicker">HEADER-ONLY EMBEDDED C99 TARGET</div>
+                <h2 class="code-filename">c_export/bms_ekf_core.h</h2>
+              </div>
+              <div class="code-actions">
+                <span class="code-meta-pill" id="c99-lines-pill">-- lines</span>
+                <span class="code-meta-pill">Zero malloc &middot; C99</span>
+                <button class="btn-primary" id="btn-copy-c99">Copy Header</button>
+                <button class="btn-ghost" id="btn-download-c99">Download .h</button>
+              </div>
+            </div>
+            <pre class="code-viewer" id="c99-code-viewer"><code>Loading c_export/bms_ekf_core.h…</code></pre>
+          </div>
+
+          <div class="card isr-card">
+            <div class="code-toolbar">
+              <div>
+                <div class="card-kicker">TARGET INTEGRATION PATTERN</div>
+                <h2>STM32 / ESP32 Periodic Timer ISR Example</h2>
+              </div>
+              <button class="btn-ghost" id="btn-copy-isr">Copy Snippet</button>
+            </div>
+            <p class="isr-intro">
+              Drop <code>bms_ekf_core.h</code> into your firmware <code>Inc/</code> folder. Sample pack current, cell voltages, and NTC temperature at 1&ndash;10 Hz via DMA ADC, then invoke the deterministic fixed-footprint EKF step.
+            </p>
+            <pre class="code-viewer compact" id="isr-code-viewer"></pre>
+            <div class="mcu-specs">
+              <div class="spec-item">
+                <span>RAM Footprint</span>
+                <strong>&lt; 256 Bytes / cell</strong>
+              </div>
+              <div class="spec-item">
+                <span>Dynamic Allocation</span>
+                <strong>0 Bytes (Static)</strong>
+              </div>
+              <div class="spec-item">
+                <span>Cortex-M4F Cycle Est.</span>
+                <strong>&lt; 45 &mu;s @ 80 MHz</strong>
+              </div>
+              <div class="spec-item">
+                <span>Dependencies</span>
+                <strong>&lt;math.h&gt; / &lt;stdint.h&gt;</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Lightbox Modal for Engineering Figures -->
+    <div class="lightbox" id="lightbox" aria-hidden="true" role="dialog" aria-label="Zoomed engineering plot">
+      <div class="lightbox-backdrop" id="lightbox-backdrop"></div>
+      <div class="lightbox-content">
+        <div class="lightbox-header">
+          <h3 id="lightbox-title">Figure</h3>
+          <button class="btn-ghost" id="lightbox-close">&times; Close</button>
+        </div>
+        <div class="lightbox-body">
+          <img id="lightbox-img" src="" alt="Zoomed engineering plot" />
+        </div>
+        <p class="lightbox-caption" id="lightbox-caption"></p>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

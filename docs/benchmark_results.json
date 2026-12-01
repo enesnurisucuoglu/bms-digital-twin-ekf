@@ -1,0 +1,67 @@
+{
+  "ev_ekf_vs_coulomb": {
+    "duration_s": 1799.0,
+    "dt_s": 1.0,
+    "initial_soc_true": 0.85,
+    "initial_soc_est": 0.6499999999999999,
+    "initial_soc_error_pct": 20.0,
+    "current_bias_ma": 150.0,
+    "voltage_noise_mv": 5.0,
+    "ekf_rmse_full_pct": 1.0783985840065675,
+    "ekf_rmse_steady_state_pct": 1.1103626072499342,
+    "ekf_mae_steady_state_pct": 1.0961476771315457,
+    "ekf_max_err_steady_state_pct": 1.6703931027921448,
+    "coulomb_counting_rmse_full_pct": 21.08540114936812,
+    "coulomb_counting_final_err_pct": 22.151369415002947,
+    "innovation_mean_mv": 0.1649466805599515,
+    "innovation_std_mv": 6.725831583984998
+  },
+  "thermal_stress_and_derating": {
+    "peak_temp_c": 49.18703395936668,
+    "t_derate_c": 45.0,
+    "t_otp_c": 55.0,
+    "derated_steps": 617,
+    "otp_fault_triggered": false,
+    "min_derating_factor": 0.5812966040633321
+  },
+  "pack_4s1p_balancing": {
+    "initial_v_spread_mv": 70.51997982501312,
+    "final_v_spread_mv": 36.25306508177761,
+    "spread_reduction_pct": 48.59178183014906,
+    "bleed_counts_per_cell": [
+      3600,
+      1182,
+      3600,
+      0
+    ]
+  },
+  "rls_soh_tracking": {
+    "r0_initial_true_mohm": 32.0,
+    "r0_final_true_mohm": 34.67566377915124,
+    "r0_final_est_mohm": 33.31489461655942,
+    "r0_tracking_rmse_mohm": 1.1878041623170894,
+    "final_soh_true": 0.88,
+    "final_soh_est": 0.9917819086465036,
+    "rls_update_count": 174
+  },
+  "c99_export": {
+    "header_path": "/home/abra/.gemini/antigravity/scratch/bms-digital-twin-ekf/c_export/bms_ekf_core.h",
+    "harness_path": "/home/abra/.gemini/antigravity/scratch/bms-digital-twin-ekf/c_export/verify_ekf_parity.c",
+    "flash_bytes": 872,
+    "ram_bytes": 52
+  },
+  "c99_parity": {
+    "compiled": true,
+    "max_soc_diff": 0.0001279506278359932,
+    "rmse_soc_diff": 4.731795022912062e-05,
+    "max_v_pred_diff": 4.7055991221345295e-05,
+    "num_steps": 1800
+  },
+  "generated_assets": [
+    "docs/assets/01_ocv_and_ecm_response.png",
+    "docs/assets/02_ekf_vs_coulomb_counting.png",
+    "docs/assets/03_thermal_and_derating.png",
+    "docs/assets/04_4s_pack_balancing_and_fsm.png",
+    "docs/assets/05_soh_degradation_and_residuals.png"
+  ]
+}

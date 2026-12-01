@@ -1,0 +1,66 @@
+name: BMS Digital Twin & EKF CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test-and-benchmark:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install numpy scipy matplotlib
+          if [ -f pyproject.toml ]; then
+            pip install -e .
+          fi
+
+      - name: Run unit test suite
+        env:
+          PYTHONPATH: src
+          MPLCONFIGDIR: /tmp/matplotlib
+        run: |
+          python -m unittest discover -s tests -v
+
+      - name: Run full BMS digital twin & EKF pipeline
+        env:
+          PYTHONPATH: src
+          MPLCONFIGDIR: /tmp/matplotlib
+        run: |
+          python scripts/run_pipeline.py
+
+      - name: Verify generated artifacts
+        run: |
+          test -f docs/benchmark_results.json
+          test -f c_export/bms_ekf_core.h
+          test -f docs/assets/01_ocv_and_ecm_response.png
+          test -f docs/assets/02_ekf_vs_coulomb_counting.png
+          test -f docs/assets/03_thermal_and_derating.png
+          test -f docs/assets/04_4s_pack_balancing_and_fsm.png
+          test -f docs/assets/05_soh_degradation_and_residuals.png
+
+      - name: Upload benchmark report & plots
+        if: matrix.python-version == '3.12'
+        uses: actions/upload-artifact@v4
+        with:
+          name: bms-benchmark-artifacts
+          path: |
+            docs/benchmark_results.json
+            docs/assets/*.png
+            c_export/bms_ekf_core.h
